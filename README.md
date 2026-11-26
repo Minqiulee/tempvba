@@ -7,9 +7,8 @@ On `Button3_Click`: read the plaintext in `TextBox1`, UTF-8 + Base64 it, prompt 
 | File | Purpose | How to install |
 |---|---|---|
 | `modCrypto.bas` | UTF-8 / Base64 / SHA-256 / HMAC-SHA256, pure VBA, zero dependencies | VBE -> File -> Import File |
-| `modJwtClient.bas` | Config, JWT assembly, HTTP POST, main flow, `RunSend` | VBE -> File -> Import File |
-| `frmUpload_Button3.txt` | Variant 1: button on a **UserForm** | **Copy/paste** into the form's code window |
-| `sheet_Button3.txt` | Variants 2 and 3: button on a **worksheet** | **Copy/paste** one block only - see the file header |
+| `modJwtClient.bas` | Config, JWT assembly, HTTP POST, main flow | VBE -> File -> Import File |
+| `frmUpload_Button3.txt` | UserForm event code | **Copy/paste** into the `frmUpload` code window |
 
 > The `.bas` files are deliberately pure ASCII: VBE imports `.bas` using the system ANSI code page, so non-ASCII comments get mangled on some machines. All user-facing text lives in the `.txt` and in this file.
 > If you paste a `.bas` by hand instead of importing it, **delete the first line (`Attribute VB_Name = ...`)** or it will not compile.
@@ -17,22 +16,10 @@ On `Button3_Click`: read the plaintext in `TextBox1`, UTF-8 + Base64 it, prompt 
 ## Five steps
 
 1. In VBE, `File -> Import File`, import `modCrypto.bas` then `modJwtClient.bas`.
-2. Paste the click handler into the right module - see "Where the handler must live" below.
+2. Open `frmUpload`, replace the contents of its code window with everything in `frmUpload_Button3.txt`.
 3. Confirm the controls are named `TextBox1` and `Button3`, and that `TextBox1.MultiLine = True`.
 4. Put the cursor inside `modCrypto.SelfTest` and press F5. The Immediate window must print `== ALL PASS ==`. **If this fails, nothing else matters.**
 5. Edit the config block at the top of `modJwtClient` (table below), then click Button3 for real.
-
-## Where the handler must live
-
-`RunSend` in `modJwtClient` does all the work. The click handler is a one-liner, and it must sit in the module that owns the control:
-
-| Button type | Module it belongs in | Sub declaration | File |
-|---|---|---|---|
-| ActiveX on a UserForm | the UserForm's own code window | `Private Sub Button3_Click()` | `frmUpload_Button3.txt` |
-| ActiveX on a worksheet | that sheet's module | `Private Sub Button3_Click()` | `sheet_Button3.txt`, Variant 2 |
-| Form Control / shape with Assign Macro | a standard module (`Module1`) | `Public Sub Button3_Click()` | `sheet_Button3.txt`, Variant 3 |
-
-Getting this wrong in one specific way produces `Cannot run the macro 'Button3_Click'`: a Form Control asks Excel to resolve a **name**, and the macro picker only sees `Public` zero-argument Subs in **standard** modules. A `Private` handler, or one sitting in a UserForm/sheet module, is invisible to that lookup. Conversely, an ActiveX control never goes through name lookup - it calls the handler compiled into its owner's module, so a handler in the wrong module simply never fires, with no error at all.
 
 ## Config (top of `modJwtClient`)
 
@@ -116,11 +103,9 @@ If Len(pwd) = 0 Then Exit Sub
 
 | Symptom | Cause |
 |---|---|
-| `Cannot run the macro 'Button3_Click'` | Excel could not resolve the name: handler is `Private` or lives in a UserForm/sheet module while the button is a Form Control (needs `Public` in a standard module), or macros are disabled. See "Where the handler must live" |
-| Clicking the button does nothing, no error | Handler is in the wrong module for an ActiveX control (it calls the handler compiled into its owner, no name lookup), or the control name is not `Button3` |
+| `run-time error 424: Object required` | An object is used before it exists. Most common: `Screen.MousePointer`, which is a VB6/Access object that Excel and Word do not have. Handled here by `SetBusy`. If the debugger points elsewhere, an object variable is being used without `Set` |
 | "User-defined type not defined" at compile | A module was not imported, or a function was lost when pasting |
 | Syntax error on line 1 | You pasted the `Attribute VB_Name` line; delete it |
-| "Duplicate declaration" / "Ambiguous name" | Both worksheet variants pasted into one module, or `Option Explicit` pasted twice |
 | `transport failed: err -2147012889` | DNS failure: wrong host, no internet, missing proxy |
 | `err -2147012894` | Timeout: slow network or stalled server, raise `CFG_TIMEOUT_RECEIVE_MS` |
 | `err -2147012721` / `-2147012851` | TLS/certificate problem: self-signed cert, incomplete chain, stale root store |
