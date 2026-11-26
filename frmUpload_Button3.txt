@@ -1,7 +1,7 @@
 '==============================================================================
-' 粘贴到 frmUpload 的代码窗口（UserForm 模块）
-' 前提：窗体上有 TextBox1（MultiLine = True）和 Button3
-' 依赖：modCrypto、modJwtClient 已导入
+' Paste this into the code window of UserForm frmUpload
+' Requires: TextBox1 (MultiLine = True) and Button3 on the form
+' Depends on: modCrypto and modJwtClient being imported
 '==============================================================================
 Option Explicit
 
@@ -16,26 +16,27 @@ Private Sub Button3_Click()
 
     On Error GoTo EH
 
-    '---- 1. 读取明文 ------------------------------------------------------
+    '---- 1. read the plaintext -------------------------------------------
     raw = TextBox1.Text
 
     If Len(Trim$(raw)) = 0 Then
-        MsgBox "请先在 TextBox1 中输入要发送的内容。", vbExclamation, "提示"
+        MsgBox "TextBox1 is empty. Type something to send first.", vbExclamation, "Nothing to send"
         Exit Sub
     End If
 
-    '---- 2. 提示输入密码（用作 HMAC 密钥） --------------------------------
-    v = InputBox("请输入用于生成 JWT 签名的密码。" & vbCrLf & vbCrLf & _
-                 "提示：该输入框不做掩码显示，请在确认周围环境安全后再输入。", _
-                 "JWT 签名密码")
-    If StrPtr(v) = 0 Then Exit Sub              ' 用户点了「取消」
+    '---- 2. ask for the password (used as the HMAC key) -------------------
+    v = InputBox("Enter the password used to sign the JWT." & vbCrLf & vbCrLf & _
+                 "Note: this input box does not mask what you type. " & _
+                 "Make sure nobody is looking over your shoulder.", _
+                 "JWT signing password")
+    If StrPtr(v) = 0 Then Exit Sub              ' user pressed Cancel
     pwd = v
     If Len(pwd) = 0 Then
-        MsgBox "密码不能为空。", vbExclamation, "提示"
+        MsgBox "The password cannot be empty.", vbExclamation, "Nothing to sign with"
         Exit Sub
     End If
 
-    '---- 3. 编码 + 签名 + POST -------------------------------------------
+    '---- 3. encode + sign + POST -----------------------------------------
     Screen.MousePointer = vbHourglass
     Button3.Enabled = False
     DoEvents
@@ -45,22 +46,23 @@ Private Sub Button3_Click()
     Screen.MousePointer = vbDefault
     Button3.Enabled = True
 
-    '---- 4. 结果提示 ------------------------------------------------------
+    '---- 4. report the outcome -------------------------------------------
     If ok Then
-        msgText = "发送成功。" & vbCrLf & vbCrLf & detail
-        MsgBox msgText, vbInformation, "成功"
+        msgText = "Sent successfully." & vbCrLf & vbCrLf & detail
+        MsgBox msgText, vbInformation, "Success"
     Else
-        msgText = "发送失败。" & vbCrLf & vbCrLf & detail
-        MsgBox msgText, vbCritical, "失败"
+        msgText = "Send failed." & vbCrLf & vbCrLf & detail
+        MsgBox msgText, vbCritical, "Failure"
     End If
 
-    ' 立刻清空内存里的密码副本（聊胜于无，VBA 无法真正擦除字符串）
+    ' Overwrite the in-memory copy of the password (best effort only: VBA
+    ' cannot actually erase a BSTR once it has been created)
     pwd = String$(Len(pwd), "*")
     Exit Sub
 
 EH:
     Screen.MousePointer = vbDefault
     Button3.Enabled = True
-    MsgBox "出现未预期的错误：" & vbCrLf & vbCrLf & _
-           "错误号 " & Err.Number & vbCrLf & Err.Description, vbCritical, "错误"
+    MsgBox "Unexpected error:" & vbCrLf & vbCrLf & _
+           "Error " & Err.Number & vbCrLf & Err.Description, vbCritical, "Error"
 End Sub
