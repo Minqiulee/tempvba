@@ -1,0 +1,61 @@
+'==============================================================================
+' VARIANTS 2 and 3 - button on a WORKSHEET instead of a UserForm
+'
+' Use exactly ONE of the two blocks below, depending on what kind of button
+' you have. Do not paste both into the same module: both define Button3_Click
+' and you would get "Ambiguous name detected".
+'
+' How to tell them apart - right-click the button in Design Mode:
+'     "View Code"       = ActiveX control  -> VARIANT 2
+'     "Assign Macro..." = Form Control     -> VARIANT 3
+'
+' Paste the chosen block on its own. If your module already has an
+' "Option Explicit" line, keep that one and do not paste a second copy.
+'==============================================================================
+
+
+'==============================================================================
+' VARIANT 2 - ActiveX control button on a worksheet
+'
+' Paste into THAT SHEET's module (right-click the button in Design Mode ->
+' View Code drops you in the right place). Not a standard module.
+' An ActiveX control can only be handled by the module of the object that
+' owns it, which is why putting this in Module1 silently does nothing.
+'==============================================================================
+Private Sub Button3_Click()
+    Button3.Enabled = False
+    RunSend TextBox1.Text
+    Button3.Enabled = True
+End Sub
+
+
+'==============================================================================
+' VARIANT 3 - Form Control button / drawn shape with "Assign Macro"
+'
+' This one is different: Excel resolves the macro BY NAME, and the macro
+' picker only lists Public, zero-argument Subs from STANDARD modules. That is
+' exactly why a Private Sub - or a Sub living in a UserForm or sheet module -
+' produces "Cannot run the macro 'Button3_Click'".
+'
+' Steps:
+'   1. Paste into a standard module (Insert -> Module, e.g. Module1).
+'   2. Right-click the button -> Assign Macro -> pick Button3_Click.
+'   3. Make the sheet that holds TextBox1 the active sheet before clicking:
+'      a standard module has no Me to refer to.
+'==============================================================================
+Public Sub Button3_Click()
+    Dim txt As String
+
+    On Error GoTo NoCtl
+
+    ' ActiveX TextBox reached through OLEObjects, so this works from a standard
+    ' module without a reference to the specific sheet object
+    txt = ActiveSheet.OLEObjects("TextBox1").Object.Text
+    RunSend txt
+    Exit Sub
+
+NoCtl:
+    MsgBox "Could not read TextBox1 on sheet '" & ActiveSheet.Name & "'." & vbCrLf & vbCrLf & _
+           "Make sure that sheet is active and the control is named TextBox1.", _
+           vbExclamation, "Control not found"
+End Sub

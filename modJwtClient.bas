@@ -295,6 +295,68 @@ Public Function SendPayload(ByVal plainText As String, ByVal password As String,
 End Function
 
 '------------------------------------------------------------------------------
+' RunSend - the single entry point every host module calls.
+'
+' Keeping the whole interaction here means the click handler can live in a
+' UserForm, a worksheet module, or a standard module (for a Form Control
+' button) without duplicating logic - and a "cannot run the macro" error can
+' only ever come from the one-line handler, never from this code.
+'
+' Call it as:   RunSend TextBox1.Text
+'------------------------------------------------------------------------------
+Public Sub RunSend(ByVal raw As String)
+    Dim pwd As String
+    Dim detail As String
+    Dim v As String
+    Dim ok As Boolean
+
+    On Error GoTo EH
+
+    '---- 1. guard the input ----------------------------------------------
+    If Len(Trim$(raw)) = 0 Then
+        MsgBox "The input is empty. Type something to send first.", _
+               vbExclamation, "Nothing to send"
+        Exit Sub
+    End If
+
+    '---- 2. ask for the password (HMAC key) ------------------------------
+    v = InputBox("Enter the password used to sign the JWT." & vbCrLf & vbCrLf & _
+                 "Note: this input box does not mask what you type. " & _
+                 "Make sure nobody is looking over your shoulder.", _
+                 "JWT signing password")
+    If StrPtr(v) = 0 Then Exit Sub              ' user pressed Cancel
+    pwd = v
+    If Len(pwd) = 0 Then
+        MsgBox "The password cannot be empty.", vbExclamation, "Nothing to sign with"
+        Exit Sub
+    End If
+
+    '---- 3. encode + sign + POST -----------------------------------------
+    Application.Cursor = xlWait
+    ok = SendPayload(raw, pwd, detail)
+    Application.Cursor = xlDefault
+
+    '---- 4. report the outcome -------------------------------------------
+    If ok Then
+        MsgBox "Sent successfully." & vbCrLf & vbCrLf & detail, _
+               vbInformation, "Success"
+    Else
+        MsgBox "Send failed." & vbCrLf & vbCrLf & detail, _
+               vbCritical, "Failure"
+    End If
+
+    ' Overwrite the in-memory copy (best effort only: VBA cannot truly erase
+    ' a BSTR once it exists)
+    pwd = String$(Len(pwd), "*")
+    Exit Sub
+
+EH:
+    Application.Cursor = xlDefault
+    MsgBox "Unexpected error:" & vbCrLf & vbCrLf & _
+           "Error " & Err.Number & vbCrLf & Err.Description, vbCritical, "Error"
+End Sub
+
+'------------------------------------------------------------------------------
 ' Debug helper: dump what would be sent, without sending it.
 ' Wrong password is a normal cause of 401 - compare the token here first.
 '------------------------------------------------------------------------------

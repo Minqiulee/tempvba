@@ -1,68 +1,21 @@
 '==============================================================================
-' Paste this into the code window of UserForm frmUpload
-' Requires: TextBox1 (MultiLine = True) and Button3 on the form
-' Depends on: modCrypto and modJwtClient being imported
+' VARIANT 1 of 3 - ActiveX button on a UserForm
+'
+' Paste into the code window of the UserForm itself:
+'   right-click the form in the Project Explorer -> View Code.
+' Do NOT paste this into a standard module (Module1) - a Private Sub sitting
+' in a standard module is dead code; nothing will ever call it.
+'
+' Requirements: a command button named Button3, a text box named TextBox1
+' with MultiLine = True, and modCrypto / modJwtClient imported.
+'
+' All the real work is in modJwtClient.RunSend, so this handler stays a
+' one-liner and cannot drift out of sync with the other variants.
 '==============================================================================
 Option Explicit
 
 Private Sub Button3_Click()
-
-    Dim raw As String
-    Dim pwd As String
-    Dim detail As String
-    Dim msgText As String
-    Dim v As String
-    Dim ok As Boolean
-
-    On Error GoTo EH
-
-    '---- 1. read the plaintext -------------------------------------------
-    raw = TextBox1.Text
-
-    If Len(Trim$(raw)) = 0 Then
-        MsgBox "TextBox1 is empty. Type something to send first.", vbExclamation, "Nothing to send"
-        Exit Sub
-    End If
-
-    '---- 2. ask for the password (used as the HMAC key) -------------------
-    v = InputBox("Enter the password used to sign the JWT." & vbCrLf & vbCrLf & _
-                 "Note: this input box does not mask what you type. " & _
-                 "Make sure nobody is looking over your shoulder.", _
-                 "JWT signing password")
-    If StrPtr(v) = 0 Then Exit Sub              ' user pressed Cancel
-    pwd = v
-    If Len(pwd) = 0 Then
-        MsgBox "The password cannot be empty.", vbExclamation, "Nothing to sign with"
-        Exit Sub
-    End If
-
-    '---- 3. encode + sign + POST -----------------------------------------
-    Screen.MousePointer = vbHourglass
     Button3.Enabled = False
-    DoEvents
-
-    ok = SendPayload(raw, pwd, detail)
-
-    Screen.MousePointer = vbDefault
+    RunSend TextBox1.Text
     Button3.Enabled = True
-
-    '---- 4. report the outcome -------------------------------------------
-    If ok Then
-        msgText = "Sent successfully." & vbCrLf & vbCrLf & detail
-        MsgBox msgText, vbInformation, "Success"
-    Else
-        msgText = "Send failed." & vbCrLf & vbCrLf & detail
-        MsgBox msgText, vbCritical, "Failure"
-    End If
-
-    ' Overwrite the in-memory copy of the password (best effort only: VBA
-    ' cannot actually erase a BSTR once it has been created)
-    pwd = String$(Len(pwd), "*")
-    Exit Sub
-
-EH:
-    Screen.MousePointer = vbDefault
-    Button3.Enabled = True
-    MsgBox "Unexpected error:" & vbCrLf & vbCrLf & _
-           "Error " & Err.Number & vbCrLf & Err.Description, vbCritical, "Error"
 End Sub
