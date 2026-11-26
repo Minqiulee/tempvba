@@ -1,0 +1,66 @@
+'==============================================================================
+' 粘贴到 frmUpload 的代码窗口（UserForm 模块）
+' 前提：窗体上有 TextBox1（MultiLine = True）和 Button3
+' 依赖：modCrypto、modJwtClient 已导入
+'==============================================================================
+Option Explicit
+
+Private Sub Button3_Click()
+
+    Dim raw As String
+    Dim pwd As String
+    Dim detail As String
+    Dim msgText As String
+    Dim v As String
+    Dim ok As Boolean
+
+    On Error GoTo EH
+
+    '---- 1. 读取明文 ------------------------------------------------------
+    raw = TextBox1.Text
+
+    If Len(Trim$(raw)) = 0 Then
+        MsgBox "请先在 TextBox1 中输入要发送的内容。", vbExclamation, "提示"
+        Exit Sub
+    End If
+
+    '---- 2. 提示输入密码（用作 HMAC 密钥） --------------------------------
+    v = InputBox("请输入用于生成 JWT 签名的密码。" & vbCrLf & vbCrLf & _
+                 "提示：该输入框不做掩码显示，请在确认周围环境安全后再输入。", _
+                 "JWT 签名密码")
+    If StrPtr(v) = 0 Then Exit Sub              ' 用户点了「取消」
+    pwd = v
+    If Len(pwd) = 0 Then
+        MsgBox "密码不能为空。", vbExclamation, "提示"
+        Exit Sub
+    End If
+
+    '---- 3. 编码 + 签名 + POST -------------------------------------------
+    Screen.MousePointer = vbHourglass
+    Button3.Enabled = False
+    DoEvents
+
+    ok = SendPayload(raw, pwd, detail)
+
+    Screen.MousePointer = vbDefault
+    Button3.Enabled = True
+
+    '---- 4. 结果提示 ------------------------------------------------------
+    If ok Then
+        msgText = "发送成功。" & vbCrLf & vbCrLf & detail
+        MsgBox msgText, vbInformation, "成功"
+    Else
+        msgText = "发送失败。" & vbCrLf & vbCrLf & detail
+        MsgBox msgText, vbCritical, "失败"
+    End If
+
+    ' 立刻清空内存里的密码副本（聊胜于无，VBA 无法真正擦除字符串）
+    pwd = String$(Len(pwd), "*")
+    Exit Sub
+
+EH:
+    Screen.MousePointer = vbDefault
+    Button3.Enabled = True
+    MsgBox "出现未预期的错误：" & vbCrLf & vbCrLf & _
+           "错误号 " & Err.Number & vbCrLf & Err.Description, vbCritical, "错误"
+End Sub
